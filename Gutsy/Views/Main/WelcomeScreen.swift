@@ -9,7 +9,8 @@ struct SplashScreenView: View {
     var body: some View {
         if isActive {
             if hasCompletedOnboarding{
-                Main()
+                // MainTabView wraps Main (Home)
+                MainTabView()
             } else {
                 OnboardingView()
             }
