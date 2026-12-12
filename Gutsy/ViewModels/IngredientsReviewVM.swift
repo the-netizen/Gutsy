@@ -92,14 +92,9 @@ class IngredientsReviewVM: ObservableObject {
         let weekStart = Calendar.current.dateInterval(of: .weekOfYear, for: Date())?.start ?? .distantPast
         let descriptor = FetchDescriptor<MealLog>(predicate: #Predicate { $0.date >= weekStart })
         let existingThisWeek = (try? context.fetch(descriptor)) ?? []
-        let existingPlantNames = Set(
-            existingThisWeek.flatMap { $0.confirmedPlants }.map { $0.name.lowercased() }
-        )
 
         // unique plants this week
-        let newPlants = confirmedPlants.filter {
-            !existingPlantNames.contains($0.name.lowercased())
-        }
+        let newPlants = MealLog.newPlants(in: confirmedPlants, comparedTo: existingThisWeek)
         // Groups of the new plants — for which bacteria to float
         let celebratedGroups = Set(newPlants.compactMap { SuperSixGroups(rawValue: $0.group) })
         print("✨ New plants this week:", newPlants.map { $0.name })

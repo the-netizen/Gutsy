@@ -54,7 +54,7 @@ struct HistorySection: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 15) {
                 ForEach(meals.prefix(10)) { meal in
-                    MealCard(meal: meal, style: .compact) {
+                    MealCard(meal: meal, style: .compact, newPlants: meal.newPlants(among: meals)) {
                         selectedMeal = meal
                     }
                 }
@@ -75,10 +75,22 @@ struct HistorySection: View {
     let container = try! ModelContainer(for: MealLog.self, Tag.self, configurations: config)
 
     let healthy = Tag(name: "Healthy Meal", colorName: "color_fruits")
+    // Plants per meal. i = 3 is the oldest, so each meal's tag counts only plants not in the older meals
+    let apple   = Plants(name: "Apple", group: SuperSixGroups.fruits.rawValue, benefit: "Rich in fiber")
+    let spinach = Plants(name: "Spinach", group: SuperSixGroups.vegetables.rawValue, benefit: "High in iron")
+    let oats    = Plants(name: "Oat", group: SuperSixGroups.wholegrains.rawValue, benefit: "Beta-glucan")
+    let lentil  = Plants(name: "Lentil", group: SuperSixGroups.legumes.rawValue, benefit: "Protein")
+    let almond  = Plants(name: "Almond", group: SuperSixGroups.nutsAndSeeds.rawValue, benefit: "Healthy fats")
+    let plantsPerMeal: [[Plants]] = [
+        [apple, spinach, oats, lentil, almond],  // i = 0 → +2 (lentil, almond)
+        [apple, spinach, oats],                  // i = 1 → +1 (oat)
+        [apple, spinach],                        // i = 2 → no tag (nothing new)
+        [apple, spinach]                         // i = 3 → +2 (first meal)
+    ]
     let mocks = (0..<4).map { i in
         MealLog(
             date: Calendar.current.date(byAdding: .hour, value: -i * 3, to: Date()) ?? Date(),
-            confirmedPlants: [],
+            confirmedPlants: plantsPerMeal[i],
             tags: i == 0 ? [healthy] : []
         )
     }

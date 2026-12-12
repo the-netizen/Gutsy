@@ -4,6 +4,7 @@ import SwiftData
 struct MealCard: View {
     let meal: MealLog
     let style: MealLog.MealCardStyle
+    var newPlants: [Plants] = []   // new plants in this meal
     let onTap: () -> Void
 
     var body: some View {
@@ -19,6 +20,9 @@ struct MealCard: View {
             mealImage
                 .frame(width: 110, height: 110)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
+                .overlay(alignment: .bottomTrailing) {
+                    NewBacteriaTag(newPlants: newPlants).padding(6)
+                }
                 .padding(6)
 
             Text(meal.shortFormattedDate)
@@ -52,6 +56,9 @@ struct MealCard: View {
                     TagPill(tag: tag).padding(8)
                 }
             }//z-tag
+            .overlay(alignment: .bottomTrailing) {
+                NewBacteriaTag(newPlants: newPlants).padding(8)
+            }
 
             Text(meal.formattedTime)
                 .font(.title3).bold()

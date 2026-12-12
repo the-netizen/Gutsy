@@ -42,6 +42,21 @@ class MealLog: Identifiable{
         return result
     }
     
+    // Single source of truth for "new plant": not present in any of the earlier meals given
+    // (callers pass the same week's earlier meals). Used when saving and when displaying history.
+    static func newPlants(in plants: [Plants], comparedTo earlierMeals: [MealLog]) -> [Plants] {
+        var seen = Set(earlierMeals.flatMap { $0.confirmedPlants }.map { $0.name.lowercased() })
+        // insert returns false for duplicates, so a plant repeated within the meal counts once
+        return plants.filter { seen.insert($0.name.lowercased()).inserted }
+    }
+
+    // Plants in this saved meal that weren't in any earlier meal of the same week
+    func newPlants(among allMeals: [MealLog]) -> [Plants] {
+        let weekStart = Calendar.current.dateInterval(of: .weekOfYear, for: date)?.start ?? .distantPast
+        let earlierThisWeek = allMeals.filter { $0.id != id && $0.date >= weekStart && $0.date < date }
+        return MealLog.newPlants(in: confirmedPlants, comparedTo: earlierThisWeek)
+    }
+
     // Full date for detail sheet header e.g. "3:00pm, 11/12/2026"
     var formattedDate: String {
         let formatter = DateFormatter()

@@ -32,7 +32,7 @@ struct HistoryPage: View {
                             .font(.title3).bold()
                         LazyVGrid(columns: columns, spacing: 12) {
                             ForEach(section.meals) { meal in
-                                MealCard(meal: meal, style: .gallery) {
+                                MealCard(meal: meal, style: .gallery, newPlants: meal.newPlants(among: allMealLogs)) {
                                     selectedMeal = meal
                                 }
                             }
