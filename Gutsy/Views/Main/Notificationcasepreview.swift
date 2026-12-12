@@ -1,12 +1,6 @@
 import SwiftUI
 import UIKit
 
-#if DEBUG
-
-/// Visually approximates the iOS notification banner (image, title, body)
-/// so every tier and per-group image can be sanity-checked across widths without
-/// actually delivering a system notification for each combination.
-/// Dev-only scaffolding — wrapped in #if DEBUG so it never ships.
 struct NotificationBannerPreview: View {
     let title: String
     let message: String
@@ -37,12 +31,6 @@ struct NotificationBannerPreview: View {
                 Text(message).font(.subheadline).lineLimit(4)
             }
 
-            // Attachment thumbnail — right side, matching where iOS actually places it.
-            // scaledToFill on purpose, not fit: this reproduces the real compact-banner
-            // center-crop (including the wholegrain cropping) — hiding it here would just
-            // hide a problem the real notification will still have. The system's own app
-            // icon on the left isn't mocked here since it's fixed OS chrome, not something
-            // that varies per case or that app code controls.
             if let imageGroup, let img = UIImage(named: imageGroup.bacteriaImage) {
                 Image(uiImage: img)
                     .resizable()
@@ -60,8 +48,6 @@ struct NotificationBannerPreview: View {
     }
 }
 
-/// Renders every NotificationContent tier — and, for the two tiers that carry an
-/// image, one row per SuperSixGroups mascot — so every combination is visible at once.
 struct NotificationCasesPreview: View {
     private let cases: [(sectionTitle: String, daysSinceLastLog: Int, currentStreak: Int, plantsPerWeekCount: Int)] = [
         ("Streak active — 0–1 days unlogged, streak ≥ 2", 0, 5, 18),
@@ -116,9 +102,6 @@ struct NotificationCasesPreview: View {
 }
 
 // Fixed widths rather than named simulator devices — avoids the preview silently
-// falling back to a default if a device-name string doesn't match what's installed,
-// and still surfaces real wrapping/truncation issues at each width.
-
 #Preview("Compact — iPhone SE width") {
     NotificationCasesPreview().frame(width: 320)
 }
@@ -134,5 +117,3 @@ struct NotificationCasesPreview: View {
 #Preview("iPad width") {
     NotificationCasesPreview().frame(width: 744)
 }
-
-#endif
