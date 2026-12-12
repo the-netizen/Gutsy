@@ -33,13 +33,7 @@ struct OverallDiversityVisual: View {
     }
 
     private var ringColor: Color {
-        switch percentage {
-        case 0..<5:   return Color(.systemGray)
-        case 5..<15:  return Color("diversityPoor")
-        case 15..<50: return Color("diversityCareful")
-        case 50..<75: return Color("diversityAverage")
-        default:      return Color("diversityGood")
-        }
+        DiversityStyle.color(for: percentage)
     }
     private var diversityLabel: String {
         switch percentage {

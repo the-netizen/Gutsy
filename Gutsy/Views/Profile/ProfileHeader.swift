@@ -1,10 +1,13 @@
 import SwiftUI
 
 /// Profile picture with a progress ring around it showing this week's unique plant count.
+/// The ring colour follows the overall diversity score, like the Overall Diversity card.
 /// New users (no meals logged yet) get an empty grey ring and no count pill.
 struct ProfileHeader: View {
+    let avatar: ProfileAvatar
     let plantCount: Int
     let weeklyGoal: Int
+    let diversityPercentage: Double
     let isNewUser: Bool
     let displayName: String
     let subtitle: String
@@ -17,9 +20,11 @@ struct ProfileHeader: View {
         return min(Double(plantCount) / Double(weeklyGoal), 1.0)
     }
 
+    private var ringColor: Color { DiversityStyle.color(for: diversityPercentage) }
+
     var body: some View {
         VStack(spacing: 4) {
-            avatar
+            avatarRing
             Text(displayName)
                 .font(.title3)
                 .padding(.top, 6)
@@ -34,7 +39,7 @@ struct ProfileHeader: View {
             : "\(displayName), \(subtitle), \(plantCount) of \(weeklyGoal) plants this week")
     }
 
-    private var avatar: some View {
+    private var avatarRing: some View {
         ZStack {
             // Track
             Circle()
@@ -44,30 +49,23 @@ struct ProfileHeader: View {
             if !isNewUser {
                 Circle()
                     .trim(from: 0, to: progress)
-                    .stroke(Color.diversityGood, style: StrokeStyle(lineWidth: ringWidth, lineCap: .round))
+                    .stroke(ringColor, style: StrokeStyle(lineWidth: ringWidth, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                     .animation(.easeOut(duration: 0.8), value: progress)
             }
 
-            // Default profile picture (swappable later via "Change photo")
-            Image("bacteria_fruits")
-                .resizable()
-                .scaledToFit()
-                .padding(12)
-                .background(Circle().fill(Color.white))
-                .clipShape(Circle())
-                .padding(ringWidth + 4)
+            AvatarView(avatar: avatar, size: avatarSize - 2 * (ringWidth + 4))
         }
         .frame(width: avatarSize, height: avatarSize)
         .overlay(alignment: .bottom) {
             if !isNewUser {
                 Text("\(plantCount)/\(weeklyGoal) plants")
                     .font(.caption.weight(.medium))
-                    .foregroundStyle(Color.diversityGood)
+                    .foregroundStyle(ringColor)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 3)
-                    .background(Capsule().fill(Color.white))
-                    .overlay(Capsule().stroke(Color.diversityGood.opacity(0.4), lineWidth: 1))
+                    .background(Capsule().fill(Color.component))
+                    .overlay(Capsule().stroke(ringColor.opacity(0.4), lineWidth: 1))
                     .offset(y: 12)
             }
         }
@@ -76,13 +74,13 @@ struct ProfileHeader: View {
 }
 
 #Preview("New user") {
-    ProfileHeader(plantCount: 0, weeklyGoal: 30, isNewUser: true,
-                  displayName: "A health enthusiast", subtitle: "new user")
+    ProfileHeader(avatar: .default, plantCount: 0, weeklyGoal: 30, diversityPercentage: 0,
+                  isNewUser: true, displayName: "A health enthusiast", subtitle: "new user")
         .background(Color.bg)
 }
 
 #Preview("Existing user") {
-    ProfileHeader(plantCount: 21, weeklyGoal: 30, isNewUser: false,
-                  displayName: "A health enthusiast", subtitle: "Good Diversity")
+    ProfileHeader(avatar: .default, plantCount: 4, weeklyGoal: 30, diversityPercentage: 22,
+                  isNewUser: false, displayName: "A health enthusiast", subtitle: "Careful Diversity")
         .background(Color.bg)
 }

@@ -10,9 +10,12 @@ import SwiftData
 
 @main
 struct GutsyApp: App {
+    @State private var account = AccountStore()
+
     var body: some Scene {
         WindowGroup {
             SplashScreenView()
+                .environment(account)
         }
         .modelContainer(for: MealLog.self)
     }
