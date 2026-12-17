@@ -19,7 +19,11 @@ struct TabBarItem: View {
                 Text(tab.title)
                     .font(.caption)
                     .fontWeight(.semibold)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
             }
+            // Fixed-width tabs: stop growing before labels break mid-word
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
             // Selected = accent; unselected = primary text colour.
             .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
             .frame(maxWidth: .infinity)

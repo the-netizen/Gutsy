@@ -2,7 +2,7 @@ import SwiftUI
 
 struct PlantsPerWeekVisual: View {
     let progress: Double   // 0.0 to 1.0
-    private let totalTicks = 30
+    var totalTicks = 30       // one tick per plant in the weekly goal
 
     var body: some View {
         ZStack {
@@ -17,7 +17,7 @@ struct PlantsPerWeekVisual: View {
     }
 
     private func tickColor(for index: Int) -> Color {
-        let filledTicks = Int(progress * Double(totalTicks))
+        let filledTicks = Int((min(progress, 1.0) * Double(totalTicks)).rounded(.down))
         return index < filledTicks ? Color.accentColor : Color(.systemGray4)
     }
 }

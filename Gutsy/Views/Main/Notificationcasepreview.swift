@@ -50,11 +50,14 @@ struct NotificationBannerPreview: View {
 
 struct NotificationCasesPreview: View {
     private let cases: [(sectionTitle: String, daysSinceLastLog: Int, currentStreak: Int, plantsPerWeekCount: Int)] = [
+        ("Goal reached — 0–1 days unlogged, 30+ plants", 0, 3, 31),
+        ("Almost there — 0–1 days unlogged, 3 or fewer to go", 1, 0, 28),
         ("Streak active — 0–1 days unlogged, streak ≥ 2", 0, 5, 18),
         ("Weekly progress — 0–1 days unlogged, no streak", 1, 0, 22),
         ("Missed a couple days — 2–3 days unlogged", 2, 0, 10),
         ("Lapsed — 4–13 days unlogged", 6, 0, 4),
         ("Long lapsed — 14+ days unlogged", 20, 0, 0),
+        ("Never logged a meal", Int.max, 0, 0),
     ]
 
     var body: some View {

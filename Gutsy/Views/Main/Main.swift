@@ -6,11 +6,11 @@ struct Main: View {
     @StateObject private var statsVM = WeeklyStatsVM()
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase //for notifs
+    @Environment(NotificationSettings.self) private var notificationSettings
+    @Environment(WeeklyGoalSettings.self) private var weeklyGoal
     @State private var showInfo = false
     //check which groups were logged furthest behind this week for personalized notifs
-    private var laggingGroup: SuperSixGroups? {
-        SuperSixGroups.allCases.min { statsVM.progress(for: $0) < statsVM.progress(for: $1) }
-    }
+    private var laggingGroup: SuperSixGroups? { statsVM.laggingGroup }
 
     var body: some View {
         NavigationStack() {
@@ -52,21 +52,23 @@ struct Main: View {
             //            }
             .onChange(of: scenePhase) { _, newPhase in
                 if newPhase == .background {
-                    NotificationManager.shared.refreshDailyReminder(
+                    NotificationManager.shared.refreshReminders(
                         mealLogs: allMealLogs,
                         plantsPerWeekCount: statsVM.plantsPerWeekCount,
+                        weeklyGoal: weeklyGoal.goal,
                         currentStreak: statsVM.currentStreak,
-                        laggingGroup: laggingGroup
+                        laggingGroup: laggingGroup,
+                        preferences: notificationSettings.preferences
                     )
                 }
             }
             .onAppear {
                 statsVM.allMealLogs = allMealLogs
+                statsVM.weeklyGoal = weeklyGoal.goal
             }
-            .task {
-                // Only ever shows the system dialog once per install — safe to call every launch.
-                _ = await NotificationManager.shared.requestPermission()
-            }
+            .onChange(of: weeklyGoal.goal) { _, goal in statsVM.weeklyGoal = goal }
+            // Permission is no longer requested at launch: notifications are off until the user turns them on in Profile
+            .task { await notificationSettings.syncWithSystem() }
         }
     }
     
@@ -111,12 +113,16 @@ struct Main: View {
         
     private var statsCards: some View {
         HStack(spacing: 12) {
-            PlantsPerWeekCard(plantCount: statsVM.plantsPerWeekCount)
+            PlantsPerWeekCard(plantCount: statsVM.plantsPerWeekCount, weeklyGoal: weeklyGoal.goal)
             OverallDiversityCard(percentage: statsVM.diversityPercentage)
         }
+        // These cards have a fixed size, so they stop growing before the text can overflow them
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 }
 
 #Preview {
     Main()
+        .environment(NotificationSettings())
+        .environment(WeeklyGoalSettings())
 }

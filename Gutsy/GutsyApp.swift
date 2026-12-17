@@ -11,6 +11,10 @@ import SwiftData
 @main
 struct GutsyApp: App {
     @State private var account: AccountStore
+    @State private var appearance = AppearanceSettings()
+    @State private var notificationSettings = NotificationSettings()
+    @State private var weeklyGoal = WeeklyGoalSettings()
+    @State private var language = LanguageSettings()
     private let container: ModelContainer
 
     init() {
@@ -43,6 +47,11 @@ struct GutsyApp: App {
         WindowGroup {
             SplashScreenView()
                 .environment(account)
+                .environment(appearance)
+                .environment(notificationSettings)
+                .environment(weeklyGoal)
+                .environment(language)
+                .appearance(appearance)
                 .task { MealImageMigration.run(in: container.mainContext) }
                 .task { await account.observeSystemEvents() }
         }

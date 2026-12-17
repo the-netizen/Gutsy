@@ -2,6 +2,7 @@ import SwiftUI
 
 struct PlantsPerWeekCard: View {
     let plantCount: Int
+    let weeklyGoal: Int
 
     var body: some View {
         FlippableCard {
@@ -24,10 +25,10 @@ struct PlantsPerWeekCard: View {
             Spacer()
             
             ZStack {
-                PlantsPerWeekVisual(progress: Double(plantCount) / 30.0)
+                PlantsPerWeekVisual(progress: Double(plantCount) / Double(max(weeklyGoal, 1)), totalTicks: weeklyGoal)
                     .frame(width: 100, height: 100)
 
-                Text("\(plantCount)/30")
+                Text("\(plantCount)/\(weeklyGoal)")
                     .font(.title2)
                     .bold()
             }
@@ -59,7 +60,7 @@ struct PlantsPerWeekCard: View {
 
 #Preview {
     HStack {
-        PlantsPerWeekCard(plantCount: 15)
+        PlantsPerWeekCard(plantCount: 15, weeklyGoal: 30)
     }
     .padding()
     .background(Color(.systemGray6))

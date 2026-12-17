@@ -5,6 +5,7 @@ internal import Combine
 class WeeklyStatsVM: ObservableObject {
     
     @Published var allMealLogs: [MealLog] = [] //full meal history
+    @Published var weeklyGoal = WeeklyGoalSettings.recommended //the user's plants-per-week goal
 
     private var weeklyLogs: [MealLog] { //weekly meal history
         let calendar = Calendar.current
@@ -65,11 +66,12 @@ class WeeklyStatsVM: ObservableObject {
     }
     // The percentage shown on the Overall Diversity ring e.g. 70.0
     // Combines two scores:
-    // - Quantity score: how close to 30 plants (out of 30)
+    // - Quantity score: how close to the weekly goal (30 plants by default)
     // - Balance score: how many of the 6 groups are covered (out of 6)
     // Both weighted equally at 50% each
     var diversityPercentage: Double {
-        let quantityScore = min(Double(plantsPerWeekCount), 30.0) / 30.0
+        let goal = Double(max(weeklyGoal, 1))
+        let quantityScore = min(Double(plantsPerWeekCount), goal) / goal
         let balanceScore = Double(plantGroupsEaten) / Double(SuperSixGroups.allCases.count)
         return ((quantityScore + balanceScore) / 2.0) * 100
     }
@@ -81,6 +83,17 @@ class WeeklyStatsVM: ObservableObject {
         case 50..<75: return "Good"
         case 75..<90: return "Great"
         default:      return "Excellent"
+        }
+    }
+
+    // Friendly line for the Profile header
+    var diversitySummary: String {
+        switch diversityPercentage {
+        case 0..<25:  return "Just getting started"
+        case 25..<50: return "Building diversity"
+        case 50..<75: return "Good diversity"
+        case 75..<90: return "Great diversity"
+        default:      return "Excellent diversity"
         }
     }
 
@@ -98,6 +111,11 @@ class WeeklyStatsVM: ObservableObject {
         min(Double(count(for: group)) / Double(perGroupTarget), 1.0)
     }
     
+    // The group furthest from its target this week, used to personalise reminders
+    var laggingGroup: SuperSixGroups? {
+        SuperSixGroups.allCases.min { progress(for: $0) < progress(for: $1) }
+    }
+
     ////Streak
     var currentStreak: Int{
         allMealLogs.currentStreak
