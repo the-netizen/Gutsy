@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 import AuthenticationServices
 
 /// Full-screen "Manage account". Guests see a sign-in prompt; signed-in users can edit their profile.
@@ -11,7 +12,13 @@ struct ManageAccountView: View {
 
     @State private var nameDraft = ""
     @State private var showChangePhoto = false
+    @Environment(\.modelContext) private var modelContext
+
     @State private var showDeleteConfirm = false
+    @State private var showLogoutConfirm = false
+    @State private var isDeleting = false
+    @State private var deleteFailed = false
+    @State private var showDeleted = false
 
     private var hasChanges: Bool {
         let trimmed = nameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -23,6 +30,7 @@ struct ManageAccountView: View {
             topBar
             ScrollView {
                 VStack(spacing: 16) {
+                    if account.needsRestart { restartNotice }
                     photoSection
                     profileSection
                     if account.isSignedIn {
@@ -37,22 +45,69 @@ struct ManageAccountView: View {
             .scrollDismissesKeyboard(.interactively)
         }
         .background(Color.bg)
+        .disabled(isDeleting)   // no Back, Log out or second Delete while the deletion runs
+        .interactiveDismissDisabled(isDeleting)
         .safeAreaInset(edge: .bottom) {
             if hasChanges { saveButton }
         }
         .sheet(isPresented: $showChangePhoto) {
             ChangePhotoSheet().presentationDetents([.large])
         }
+        .confirmationDialog("Log out?", isPresented: $showLogoutConfirm, titleVisibility: .visible) {
+            Button("Log out", role: .destructive) { account.signOut() }
+        } message: {
+            Text("You can sign back in with Apple any time. Your meals stay on this iPhone and in iCloud.")
+        }
         .confirmationDialog("Delete account?", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
-            Button("Delete account", role: .destructive) {
-                account.deleteAccount()
-                dismiss()
+            Button("Delete account and all data", role: .destructive) {
+                Task { await deleteEverything() }
             }
         } message: {
-            Text("This signs you out and resets your profile. Your logged meals stay on this iPhone.")
+            Text("This permanently deletes your account, every logged meal and photo, from this iPhone and from iCloud. This can't be undone.")
+        }
+        .alert("Couldn't delete your data", isPresented: $deleteFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Check your connection and try again. You're still signed in.")
+        }
+        .alert("Account deleted", isPresented: $showDeleted) {
+            Button("OK") { dismiss() }
+        } message: {
+            Text("Your account and data were deleted. Close and reopen Gutsy to finish. To also remove Gutsy from your Apple Account, go to Settings, then your name, then Sign in with Apple.")
+        }
+        .alert("Sign in failed", isPresented: Binding(get: { account.authError != nil },
+                                                      set: { if !$0 { account.authError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(account.authError ?? "")
+        }
+        .overlay {
+            if isDeleting {
+                ProgressView("Deleting your data…")
+                    .padding(24)
+                    .background(RoundedRectangle(cornerRadius: 16).fill(.regularMaterial))
+            }
         }
         .onAppear { nameDraft = account.displayName }
-        .task { await account.refreshCredentialState() }
+        .task {
+            await account.refreshCredentialState()
+            await account.refreshICloudStatus()
+        }
+    }
+
+    /// Meals and photos first, then the iCloud copy. If either step fails nothing is signed out,
+    /// so the user can simply try again.
+    private func deleteEverything() async {
+        isDeleting = true
+        defer { isDeleting = false }
+        do {
+            try AccountDataService.deleteAllLocalData(in: modelContext)
+            try await AccountDataService.deleteCloudData()
+            account.deleteAccount()
+            showDeleted = true
+        } catch {
+            deleteFailed = true
+        }
     }
 
     // MARK: - Pieces
@@ -74,6 +129,20 @@ struct ManageAccountView: View {
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 8)
+    }
+
+    /// The database is chosen at launch, so sync changes only apply after the app is reopened
+    private var restartNotice: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "arrow.clockwise").foregroundStyle(Color.accentColor)
+            Text(account.shouldSync
+                 ? "Close and reopen Gutsy to start syncing."
+                 : "Close and reopen Gutsy to stop syncing.")
+                .font(.subheadline)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 16).fill(Color.accentColor.opacity(0.2)))
     }
 
     private var photoSection: some View {
@@ -115,7 +184,9 @@ struct ManageAccountView: View {
             SignInWithAppleButton(.continue) { request in
                 request.requestedScopes = [.fullName, .email]
             } onCompletion: { result in
-                account.handleSignIn(result)
+                account.handleSignIn(result) {
+                    try AccountDataService.deleteAllLocalData(in: modelContext)
+                }
             }
             .signInWithAppleButtonStyle(.black)
             .frame(height: 52)
@@ -127,13 +198,22 @@ struct ManageAccountView: View {
                 .foregroundStyle(Color.accentColor)
                 .padding(.vertical, 8)
 
-            // Markdown link inside Text opens in Safari; tinted to match the app
-            Text("By continuing you agree to our [Privacy Policy](\(Self.privacyPolicyURL)).")
+            Text(privacyNotice)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .tint(Color.accentColor)
                 .multilineTextAlignment(.center)
         }
+    }
+
+    /// "Privacy Policy" is a real link, opens in Safari. A URL interpolated into a Text's Markdown
+    /// isn't turned into a link, so the link is attached to an AttributedString instead.
+    private var privacyNotice: AttributedString {
+        var text = AttributedString("By continuing you agree to our Privacy Policy.")
+        if let range = text.range(of: "Privacy Policy"), let url = URL(string: Self.privacyPolicyURL) {
+            text[range].link = url
+        }
+        return text
     }
 
     private func benefit(_ icon: String, _ text: String) -> some View {
@@ -211,9 +291,14 @@ struct ManageAccountView: View {
                 .tint(Color.diversityGood)
                 .padding(16)
             }
+            if let status = account.iCloudMessage ?? account.syncError {
+                Label(status, systemImage: "exclamationmark.icloud")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
 
             card {
-                Button { account.signOut() } label: {
+                Button { showLogoutConfirm = true } label: {
                     Label("Log out", systemImage: "rectangle.portrait.and.arrow.right")
                         .frame(maxWidth: .infinity)
                         .padding(16)
@@ -221,6 +306,7 @@ struct ManageAccountView: View {
                 Button("Delete account", role: .destructive) { showDeleteConfirm = true }
                     .frame(maxWidth: .infinity)
                     .padding(.bottom, 16)
+                    .disabled(isDeleting)
             }
             .foregroundStyle(Color.accentColor)
             .padding(.top, 20)
@@ -261,5 +347,7 @@ struct ManageAccountView: View {
 }
 
 #Preview("Guest") {
-    ManageAccountView().environment(AccountStore())
+    ManageAccountView()
+        .environment(AccountStore())
+        .modelContainer(for: MealLog.self, inMemory: true)
 }

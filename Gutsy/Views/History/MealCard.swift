@@ -71,11 +71,10 @@ struct MealCard: View {
         .shadow(color: Color.black.opacity(0.12), radius: 6, y: 3)
     }
 
-    // Loads image from file path — shows placeholder if nil
+    // Meal photo — shows placeholder if nil
     private var mealImage: some View {
         Group {
-            if let filename = meal.imagePath,
-               let uiImage = ImageStorage.load(from: filename) {
+            if let uiImage = meal.image {
                 Image(uiImage: uiImage)
                     .resizable()
                     .scaledToFill()

@@ -3,9 +3,10 @@ import SwiftData
 
 @Model
 class Tag {
-    var name: String
-    var colorName: String
-    @Relationship(inverse: \MealLog.tags) var meals: [MealLog] = []
+    // CloudKit needs a default for every property and optional relationships
+    var name: String = ""
+    var colorName: String = ""
+    var meals: [MealLog]? = []   // inverse is declared on MealLog.tagStorage
 
     init(name: String, colorName: String) {
         self.name = name

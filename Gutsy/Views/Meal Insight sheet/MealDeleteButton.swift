@@ -20,9 +20,11 @@ struct MealDeleteButton: View {
         }
         .alert("Delete this meal?", isPresented: $showConfirm) {
             Button("Delete", role: .destructive) {
+                // Legacy photo file, only present if the launch migration hasn't moved it yet
                 if let filename = meal.imagePath {
                     ImageStorage.delete(filename: filename)
                 }
+                MealImageCache.shared.removeObject(forKey: meal.id as NSUUID)
                 modelContext.delete(meal)
                 dismiss()
             }

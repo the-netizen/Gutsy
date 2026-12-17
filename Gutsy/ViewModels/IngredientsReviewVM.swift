@@ -100,8 +100,8 @@ class IngredientsReviewVM: ObservableObject {
         print("✨ New plants this week:", newPlants.map { $0.name })
 
         // Save image + meal
-        let imagePath = capturedImage.flatMap { ImageStorage.save($0) }
-        let log = MealLog(date: .now, imagePath: imagePath, confirmedPlants: confirmedPlants)
+        let imageData = capturedImage.flatMap { ImageStorage.downscaledJPEG($0) }
+        let log = MealLog(date: .now, imageData: imageData, confirmedPlants: confirmedPlants)
         context.insert(log)
 
         let names = confirmedPlants.map { $0.name }
