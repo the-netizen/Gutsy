@@ -8,17 +8,22 @@ struct ManageAccountView: View {
     @Environment(\.dismiss) private var dismiss
 
     private static let maxNameLength = 40
-    private static let privacyPolicyURL = "https://the-netizen.github.io/Gutsy-Privacy-Policy/"
+    private static let privacyPolicyURL = SupportInfo.privacyPolicyURL.absoluteString
 
     @State private var nameDraft = ""
     @State private var showChangePhoto = false
     @Environment(\.modelContext) private var modelContext
+    @Environment(WeeklyGoalSettings.self) private var goalSettings
 
     @State private var showDeleteConfirm = false
     @State private var showLogoutConfirm = false
     @State private var isDeleting = false
     @State private var deleteFailed = false
     @State private var showDeleted = false
+    @State private var isExporting = false
+    @State private var exportedFile: ExportedFile?
+    @State private var exportFailed = false
+    @State private var nothingToExport = false
 
     private var hasChanges: Bool {
         let trimmed = nameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -45,13 +50,26 @@ struct ManageAccountView: View {
             .scrollDismissesKeyboard(.interactively)
         }
         .background(Color.bg)
-        .disabled(isDeleting)   // no Back, Log out or second Delete while the deletion runs
+        .disabled(isDeleting || isExporting)   // no Back, Log out or second Delete while the deletion runs
         .interactiveDismissDisabled(isDeleting)
         .safeAreaInset(edge: .bottom) {
             if hasChanges { saveButton }
         }
         .sheet(isPresented: $showChangePhoto) {
             ChangePhotoSheet().presentationDetents([.large])
+        }
+        .sheet(item: $exportedFile) { file in
+            ActivityView(items: [file.url]).presentationDetents([.medium, .large])
+        }
+        .alert("Couldn't export your data", isPresented: $exportFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Please try again.")
+        }
+        .alert("Nothing to export yet", isPresented: $nothingToExport) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Log a meal first, then you can export your data.")
         }
         .confirmationDialog("Log out?", isPresented: $showLogoutConfirm, titleVisibility: .visible) {
             Button("Log out", role: .destructive) { account.signOut() }
@@ -82,6 +100,11 @@ struct ManageAccountView: View {
             Text(account.authError ?? "")
         }
         .overlay {
+            if isExporting {
+                ProgressView("Preparing your data…")
+                    .padding(24)
+                    .background(RoundedRectangle(cornerRadius: 16).fill(.regularMaterial))
+            }
             if isDeleting {
                 ProgressView("Deleting your data…")
                     .padding(24)
@@ -107,6 +130,26 @@ struct ManageAccountView: View {
             showDeleted = true
         } catch {
             deleteFailed = true
+        }
+    }
+
+    /// Meals, plants, tags and photos as a zip the user can save or share
+    private func exportData() async {
+        let meals = (try? modelContext.fetch(FetchDescriptor<MealLog>(sortBy: [SortDescriptor(\.date)]))) ?? []
+        guard !meals.isEmpty else {
+            nothingToExport = true
+            return
+        }
+        isExporting = true
+        defer { isExporting = false }
+        do {
+            let url = try await DataExporter.makeArchive(
+                meals: DataExporter.snapshot(of: meals),
+                profile: .init(displayName: account.displayName, weeklyGoal: goalSettings.goal)
+            )
+            exportedFile = ExportedFile(url: url)
+        } catch {
+            exportFailed = true
         }
     }
 
@@ -290,6 +333,20 @@ struct ManageAccountView: View {
                 }
                 .tint(Color.diversityGood)
                 .padding(16)
+                Divider().padding(.leading, 16)
+                Button { Task { await exportData() } } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "square.and.arrow.up").frame(width: 28)
+                        Text("Export my data")
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(16)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
             if let status = account.iCloudMessage ?? account.syncError {
                 Label(status, systemImage: "exclamationmark.icloud")
@@ -349,5 +406,6 @@ struct ManageAccountView: View {
 #Preview("Guest") {
     ManageAccountView()
         .environment(AccountStore())
+        .environment(WeeklyGoalSettings())
         .modelContainer(for: MealLog.self, inMemory: true)
 }

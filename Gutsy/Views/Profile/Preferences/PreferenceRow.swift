@@ -4,7 +4,7 @@ import SwiftUI
 struct PreferenceRow: View {
     let icon: String
     let title: LocalizedStringKey
-    let value: String
+    var value: String = ""
     let action: () -> Void
 
     var body: some View {
